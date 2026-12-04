@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boiling &amp; Evaporation Simulation</title>
+<style>
+:root{--bg:#f4f9ff;--card:#fff;--tx:#17324d;--ac:#1e6fd9;--bd:#cfe0f3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b2b;--card:#172a40;--tx:#e6f0fb;--ac:#6cb2ff;--bd:#2c4565;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1b2b;--card:#172a40;--tx:#e6f0fb;--ac:#6cb2ff;--bd:#2c4565;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:'Comic Sans MS','Comic Sans','Chalkboard SE','Comic Neue',cursive,sans-serif;padding:12px}
+.wrap{max-width:900px;margin:0 auto}
+h1{font-size:1.4rem;margin:4px 0 10px;text-align:center}
+canvas{width:100%;height:auto;display:block;border:3px solid var(--bd);border-radius:14px;background:#eaf5ff}
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:12px;padding:10px 12px}
+label{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:2px}
+input[type=range]{width:100%;accent-color:var(--ac)}
+button{font-family:inherit;font-size:.95rem;padding:7px 12px;margin:3px 3px 0 0;border-radius:10px;border:2px solid var(--ac);background:var(--card);color:var(--tx);cursor:pointer}
+button:hover{background:var(--ac);color:#fff}
+.big{font-size:1.7rem;color:var(--ac)}
+.bar{height:12px;background:var(--bd);border-radius:8px;overflow:hidden;margin:4px 0 8px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4aa3ff,#ff7a3d)}
+small{opacity:.85}
+
+body{background:radial-gradient(circle at 20% 0%,#dff0ff,transparent 55%),radial-gradient(circle at 90% 100%,#ffe9d6,transparent 50%),var(--bg);min-height:100vh}
+h1{background:linear-gradient(90deg,#1e6fd9,#12b5cb,#ff7a3d);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:1.7rem}
+canvas{box-shadow:0 8px 24px rgba(30,111,217,.25)}
+.card{box-shadow:0 4px 14px rgba(30,111,217,.12);transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(30,111,217,.2)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:10px;border-radius:8px;margin:6px 0 12px;outline:none}
+#P{background:linear-gradient(90deg,#ffe0b5,#ff5a1f)}#W{background:linear-gradient(90deg,#d9efff,#3f93e6)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--ac);box-shadow:0 2px 6px #0004;cursor:grab}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--ac);cursor:grab}
+button{border-radius:999px;transition:transform .15s,background .15s}button:active{transform:scale(.93)}
+#st{background:var(--bg);border:2px dashed var(--bd);border-radius:12px;padding:8px 10px;margin:4px 0 8px}
+.big{font-size:2.1rem;font-weight:bold;transition:color .3s}
+.bar i{transition:width .3s}button:disabled{opacity:.5;cursor:not-allowed}button:disabled:hover{background:var(--card);color:var(--tx)}
+</style></head><body><div class="wrap">
+<h1>💧 Boiling &amp; Evaporation – Molecules in Motion</h1>
+<canvas id="c" width="800" height="540"></canvas>
+<div class="panel">
+ <div class="card">
+  <label>🔥 Heater <span id="pv">0</span></label><input id="P" type="range" min="0" max="10" step="1" value="0">
+  <label>🌬️ Wind (fan) <span id="wv">0</span></label><input id="W" type="range" min="0" max="10" step="1" value="0">
+  <button id="pause">⏸ Pause</button><button id="add">➕ Add water</button><button id="reset">↺ Reset</button><br>
+  <small>Set temperature directly:</small><br>
+  <button data-t="25">25 °C</button><button data-t="60">60 °C</button><button data-t="90">90 °C</button><button data-t="100">100 °C</button>
+ </div>
+ <div class="card">
+  <div>Temperature: <span class="big" id="tv">25</span> °C</div>
+  <div>Average K.E. of molecules</div><div class="bar"><i id="ke"></i></div>
+  <div id="st" style="font-weight:bold"></div>
+  <small>In liquid: <b id="nl"></b> · Vapour: <b id="ng"></b> · Blown away: <b id="nb">0</b></small>
+ </div>
+</div></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=800,H=540;
+const L=220,R=580,B=440,RIM=200,A=170,BW=R-L,$=id=>document.getElementById(id);
+let liq=[],gas=[],bub=[],T=25,P=0,wind=0,paused=false,fan=0,evF=0,blown=0,streak=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const gauss=()=>{let u=0;for(let i=0;i<4;i++)u+=Math.random();return(u-2)*1.73};
+const sig=()=>0.4+Math.max(0,Math.min(T,100))/100*1.4;
+const topY=()=>B-liq.length*A/BW;
+function mk(x,y,s){return{x,y,vx:gauss()*s,vy:gauss()*s,a:rnd(0,6.28),w:gauss()*s*0.05}}
+function reset(){T=25;liq=[];gas=[];bub=[];blown=0;const n=320,t=B-n*A/BW;for(let i=0;i<n;i++)liq.push(mk(rnd(L+6,R-6),rnd(t,B-5),sig()))}
+for(let i=0;i<16;i++)streak.push({x:rnd(0,W),y:rnd(40,190),l:rnd(20,50)});
+const MAX=450,CS=12,GC=Math.ceil(BW/CS),GR=Math.ceil((B-RIM)/CS)+1;
+function sep(){const hd=new Int16Array(GC*GR).fill(-1),nx=new Int16Array(liq.length);
+ liq.forEach((p,i)=>{const cx=Math.max(0,Math.min(GC-1,((p.x-L)/CS)|0)),cy=Math.max(0,Math.min(GR-1,((p.y-RIM)/CS)|0));p.cx=cx;p.cy=cy;const c=cx+GC*cy;nx[i]=hd[c];hd[c]=i});
+ for(let i=0;i<liq.length;i++){const p=liq[i];
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const x=p.cx+dx,y=p.cy+dy;if(x<0||y<0||x>=GC||y>=GR)continue;
+   for(let j=hd[x+GC*y];j>=0;j=nx[j]){if(j<=i)continue;const q=liq[j],ex=q.x-p.x,ey=q.y-p.y,d=Math.hypot(ex,ey);
+    if(d<12&&d>0.01){const f=(12-d)/2/d;p.x-=ex*f;p.y-=ey*f;q.x+=ex*f;q.y+=ey*f}}}}}
+function step(){
+ if(liq.length<40)P=0;
+ const s=sig(),tp=topY();let ev=0;
+ let net=P*0.012-0.0003*(T-25);
+ const boiling=T>=99.9&&net>0;
+ if(boiling)T=100;else T+=net;
+ if(T>100)T=100;
+ const out=[];
+ for(const p of liq){
+  if(Math.random()<0.03){const k=p.y<tp+14?1+0.6*wind/10*3:1;p.vx=gauss()*s*k;p.vy=gauss()*s*k}
+  p.x+=p.vx;p.y+=p.vy;p.a+=p.w;
+  if(p.x<L+4){p.x=L+4;p.vx=Math.abs(p.vx)}else if(p.x>R-4){p.x=R-4;p.vx=-Math.abs(p.vx)}
+  if(p.y>B-4){p.y=B-4;p.vy=-Math.abs(p.vy)}
+  if(p.y<tp){if(p.vy<0&&Math.hypot(p.vx,p.vy)>2.2&&Math.random()<0.1){out.push(p);continue}p.y=tp;p.vy=Math.abs(p.vy)}
+ }
+ if(out.length){liq=liq.filter(p=>!out.includes(p));for(const p of out){p.y=topY()-2;p.vy=-Math.abs(p.vy)-0.3;gas.push(p)}ev=out.length}
+ evF=evF*0.97+ev;if(!boiling)T-=ev*0.004;
+ sep();
+ // vapour
+ const tp2=topY(),keep=[];
+ for(const q of gas){
+  q.a+=q.w;const inB=q.x>L&&q.x<R&&q.y>RIM;
+  q.x+=q.vx+(wind/10)*2.6*(inB?0.3:1);q.y+=q.vy+(wind?rnd(-.3,.3)*wind/10:0);
+  if(q.y<4){q.y=4;q.vy=Math.abs(q.vy)}
+  if(q.x<4){q.x=4;q.vx=Math.abs(q.vx)}
+  if(q.x>W+10){if(wind>0){blown++;continue}q.x=W+10;q.vx=-Math.abs(q.vx)}
+  if(q.y>RIM&&q.y<B){if(q.x<L+4&&q.x>L-8){q.x=L+4;q.vx=Math.abs(q.vx)}else if(q.x>R-4&&q.x<R+8){q.x=R-4;q.vx=-Math.abs(q.vx)}}
+  if(q.y>tp2&&q.x>L&&q.x<R){if(Math.random()<0.4){const n=mk(q.x,tp2+3,s);n.vy=Math.abs(n.vy);liq.push(n);continue}q.y=tp2;q.vy=-Math.abs(q.vy)}
+  if(q.y>B+30){q.y=B+30;q.vy=-Math.abs(q.vy)}
+  keep.push(q)}
+ gas=keep.length>700?keep.slice(keep.length-700):keep;
+ // bubbles
+ if(boiling&&liq.length>60&&Math.random()<Math.min(0.45,net*5))bub.push({x:rnd(L+20,R-20),y:B-8,r:2,vy:-0.3,ph:rnd(0,6)});
+ const nb=[];
+ for(const b of bub){
+  b.y+=b.vy;b.vy=Math.max(-2,b.vy-0.01);b.r=Math.min(11,b.r+0.06);b.x+=Math.sin(b.y/9+b.ph)*0.5;
+  if(b.y<topY()+b.r*0.3){const n=Math.round(b.r*0.8);for(let i=0;i<n&&liq.length>40;i++)liq.splice((Math.random()*liq.length)|0,1);
+   for(let i=0;i<n;i++){const q=mk(b.x,topY()-3,s);q.vy=-Math.abs(q.vy)-0.8;gas.push(q)}continue}
+  nb.push(b)}
+ bub=nb;
+ fan+=wind*0.06;
+ for(const k of streak){k.x+=wind*0.9;if(k.x>W+50){k.x=-60;k.y=rnd(40,190)}}
+}
+const dot=(p,k)=>{const v=Math.hypot(p.vx,p.vy),l=34+Math.min(24,v*8);
+ for(const d of[-1,1]){const a=p.a+d*0.912,x=p.x+Math.cos(a)*7.5*k,y=p.y+Math.sin(a)*7.5*k;g.beginPath();g.arc(x,y,3.3*k,0,6.283);g.fillStyle='#ffffff';g.fill();g.strokeStyle='#8a97a6';g.lineWidth=1;g.stroke()}
+ g.fillStyle=`hsl(2,80%,${l+8}%)`;g.beginPath();g.arc(p.x,p.y,5.8*k,0,6.283);g.fill()};
+function draw(){
+ const tp=topY(),tm=performance.now()/1000;
+ g.clearRect(0,0,W,H);
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#bfe3ff');bg.addColorStop(1,'#f0f8ff');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ {const sx=725,sy=62,sg=g.createRadialGradient(sx,sy,10,sx,sy,90);sg.addColorStop(0,'rgba(255,225,90,.7)');sg.addColorStop(1,'rgba(255,225,90,0)');g.fillStyle=sg;g.fillRect(sx-90,sy-90,180,180);g.save();g.translate(sx,sy);g.rotate(tm*0.3);g.strokeStyle='#ffb800';g.lineWidth=4;g.lineCap='round';for(let i=0;i<12;i++){g.rotate(Math.PI/6);g.beginPath();g.moveTo(34,0);g.lineTo(i%2?44:52,0);g.stroke()}g.restore();g.fillStyle='#ffd23f';g.beginPath();g.arc(sx,sy,27,0,6.283);g.fill();g.strokeStyle='#ffb800';g.lineWidth=3;g.stroke()}
+ g.fillStyle='rgba(255,255,255,.8)';
+ for(let i=0;i<4;i++){const x=((tm*(6+i*3)+i*230)%(W+200))-100,y=26+i*30;for(let j=0;j<3;j++){g.beginPath();g.ellipse(x+j*26,y+(j==1?-8:0),30,14,0,0,6.283);g.fill()}}
+ g.fillStyle='#b9cde2';g.fillRect(0,B+60,W,H-B-60);g.fillStyle='#9fb5cd';g.fillRect(0,B+60,W,5);
+ g.fillStyle='#6b7a8b';g.fillRect(L+30,B+30,BW-60,16);g.fillRect(L+60,B+46,10,60);g.fillRect(R-70,B+46,10,60);
+ if(P>0&&liq.length>=40){
+  const rg=g.createRadialGradient(400,B+30,10,400,B+30,150);rg.addColorStop(0,`rgba(255,140,0,${0.1+P*0.04})`);rg.addColorStop(1,'rgba(255,140,0,0)');g.fillStyle=rg;g.fillRect(L-80,B-110,BW+160,220);
+  const h=8+P*2.2,f=g.createLinearGradient(0,B+30,0,B+30-h);f.addColorStop(0,'#ff9d00');f.addColorStop(1,'rgba(255,60,0,.2)');g.fillStyle=f;
+  for(let i=0;i<7;i++){const x=L+50+i*(BW-100)/6,hh=h*rnd(.7,1.1);g.beginPath();g.moveTo(x-12,B+30);g.quadraticCurveTo(x,B+30-hh*1.3,x+12,B+30);g.fill()}}
+ const wv=(x)=>tp+Math.sin(x/18+tm*(2+T/20))*(1+T/40+wind*0.15);
+ const wg=g.createLinearGradient(0,tp,0,B);wg.addColorStop(0,'rgba(120,200,255,.5)');wg.addColorStop(1,`rgba(${40+T*0.7|0},120,225,.62)`);
+ g.fillStyle=wg;g.beginPath();g.moveTo(L,B);for(let x=L;x<=R;x+=6)g.lineTo(x,wv(x));g.lineTo(R,wv(R));g.lineTo(R,B);g.closePath();g.fill();
+ g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=2;g.beginPath();for(let x=L;x<=R;x+=6)x==L?g.moveTo(x,wv(x)):g.lineTo(x,wv(x));g.stroke();
+ // thermometer
+ const tx=690,t0=140,t1=400,tt=Math.max(0,Math.min(T,100));
+ g.fillStyle='#fff';g.strokeStyle='#7f94ab';g.lineWidth=3;g.beginPath();g.roundRect(tx-9,t0-10,18,t1-t0+20,9);g.fill();g.stroke();
+ g.beginPath();g.arc(tx,t1+22,17,0,6.283);g.fill();g.stroke();
+ g.fillStyle=`hsl(${12-tt*0.1},85%,48%)`;g.beginPath();g.arc(tx,t1+22,11,0,6.283);g.fill();const hh=(t1-t0)*tt/100;g.fillRect(tx-4,t1-hh,8,hh+8);
+ g.fillStyle='#35506b';g.font="13px 'Comic Sans MS',cursive";
+ for(let d=0;d<=100;d+=20){const y=t1-(t1-t0)*d/100;g.fillRect(tx+12,y-1,8,2);g.fillText(d+'°C',tx+24,y+4)}
+ // steam wisps
+ if(T>55){const al=Math.min(.3,(T-55)/150);for(let i=0;i<7;i++){const ph=(tm*0.25+i/7)%1,x=L+30+i*50+Math.sin(tm+i)*14+wind*ph*22,y=tp-10-ph*(tp-30);g.fillStyle=`rgba(255,255,255,${al*(1-ph)})`;g.beginPath();g.arc(x,y,12+ph*24,0,6.283);g.fill()}}
+ for(const b of bub){g.strokeStyle='rgba(255,255,255,.95)';g.fillStyle='rgba(235,245,255,.5)';g.lineWidth=2;g.beginPath();g.arc(b.x,b.y,b.r,0,6.283);g.fill();g.stroke();if(b.r>5){g.fillStyle='#d63a2f';for(let i=0;i<3;i++){g.beginPath();g.arc(b.x+Math.cos(i*2.1+b.y/5)*b.r*.4,b.y+Math.sin(i*2.1+b.y/5)*b.r*.4,1.6,0,6.283);g.fill()}}}
+ for(const p of liq)dot(p,1);
+ for(const q of gas)dot(q,1);
+ g.strokeStyle='#7aa4cc';g.lineWidth=5;g.lineJoin='round';g.beginPath();g.moveTo(L-2,RIM-8);g.lineTo(L-2,B+2);g.lineTo(R+2,B+2);g.lineTo(R+2,RIM-8);g.stroke();
+ g.fillStyle='rgba(255,255,255,.4)';g.fillRect(L+8,RIM+10,7,B-RIM-30);
+ g.fillStyle='rgba(70,110,160,.6)';for(let y=RIM+30;y<B-20;y+=30)g.fillRect(R-18,y,16,2);
+ if(wind>0){g.strokeStyle='rgba(90,130,180,.55)';g.lineWidth=2;for(const k of streak){g.beginPath();g.moveTo(k.x,k.y);g.lineTo(k.x+k.l*wind/6,k.y);g.stroke()}}
+ g.save();g.translate(50,120);g.fillStyle='#6b7a8b';g.fillRect(-4,10,8,80);g.rotate(fan);g.fillStyle='#4f8fd6';for(let i=0;i<3;i++){g.rotate(2.094);g.beginPath();g.ellipse(0,-20,9,22,0,0,6.283);g.fill()}g.restore();
+ g.fillStyle='#233';g.font="14px 'Comic Sans MS',cursive";g.fillText('Fan',38,224);
+ $('tv').textContent=T.toFixed(1);$('tv').style.color=`hsl(${210-tt*2.1},80%,48%)`;$('pv').textContent=P;$('wv').textContent=wind;
+ $('ke').style.width=Math.min(100,(sig()*sig())/(1.8*1.8)*100)+'%';
+ $('nl').textContent=liq.length;$('add').disabled=liq.length>=MAX;$('add').textContent=liq.length>=MAX?'🚫 Beaker full':'➕ Add water';$('ng').textContent=gas.length;$('nb').textContent=blown;
+ const boil=T>=99.9&&P*0.012-0.0003*(T-25)>0;
+ $('st').textContent=liq.length<40?'🫗 Beaker is almost empty – add water!':boil?'🫧 BOILING! Vapour bubbles form inside the liquid':evF>0.25?'♨️ Evaporating: fast surface molecules escape':'😴 Cool – only a rare molecule escapes';
+}
+let last=0;
+function loop(t){if(!paused&&t-last>8){step();last=t}draw();requestAnimationFrame(loop)}
+$('P').oninput=e=>P=+e.target.value;
+$('W').oninput=e=>wind=+e.target.value;
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'▶ Play':'⏸ Pause'};
+$('add').onclick=()=>{const t=topY(),n=Math.min(60,MAX-liq.length);for(let i=0;i<n;i++){const p=mk(rnd(L+6,R-6),rnd(t-12,t),sig());liq.push(p)}};
+$('reset').onclick=()=>{reset();P=0;wind=0;$('P').value=0;$('W').value=0};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{T=+b.dataset.t});
+reset();requestAnimationFrame(loop);
+</script></body></html>
