@@ -8,10 +8,10 @@
 :root[data-theme="dark"]{--bg:#0f1b2b;--card:#172a40;--tx:#e6f0fb;--ac:#6cb2ff;--bd:#2c4565;color-scheme:dark}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:'Comic Sans MS','Comic Sans','Chalkboard SE','Comic Neue',cursive,sans-serif;padding:12px}
-.wrap{max-width:900px;margin:0 auto}
+.wrap{max-width:1250px;margin:0 auto}.main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(260px,1fr);gap:14px;align-items:start}@media(max-width:820px){.main{grid-template-columns:1fr}}
 h1{font-size:1.4rem;margin:4px 0 10px;text-align:center}
 canvas{width:100%;height:auto;display:block;border:3px solid var(--bd);border-radius:14px;background:#eaf5ff}
-.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+.panel{display:grid;grid-template-columns:1fr;gap:12px;margin-top:0}
 .card{background:var(--card);border:2px solid var(--bd);border-radius:12px;padding:10px 12px}
 label{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:2px}
 input[type=range]{width:100%;accent-color:var(--ac)}
@@ -35,22 +35,32 @@ button{border-radius:999px;transition:transform .15s,background .15s}button:acti
 #st{background:var(--bg);border:2px dashed var(--bd);border-radius:12px;padding:8px 10px;margin:4px 0 8px}
 .big{font-size:2.1rem;font-weight:bold;transition:color .3s}
 .bar i{transition:width .3s}button:disabled{opacity:.5;cursor:not-allowed}button:disabled:hover{background:var(--card);color:var(--tx)}
+
+html,body{height:100%}body{padding:8px;overflow:hidden}
+.wrap{max-width:none;height:100%;display:flex;flex-direction:column}
+h1{font-size:1.3rem;margin:0 0 6px;flex:none}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 240px;grid-template-rows:minmax(0,1fr);gap:12px}
+.stage{min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#bfe3ff,#f0f8ff);border:3px solid var(--bd);border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(30,111,217,.25)}
+canvas{border:0;border-radius:0;box-shadow:none;flex:none;width:auto;height:auto}
+.panel{display:flex;flex-direction:column;min-height:0;gap:10px;margin:0}.card:hover{transform:none}
+.sl{flex:1;min-height:0;display:flex;justify-content:space-around;gap:8px}
+.col{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:0;font-weight:bold}
+.col b{font-size:1.4rem;color:var(--ac)}
+.vs{flex:1;min-height:110px;width:60px;display:flex;justify-content:center;touch-action:none;cursor:pointer;outline:none;user-select:none}
+.trk{position:relative;width:16px;height:100%;border-radius:10px;background:var(--bd)}
+.fill{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:10px}
+.heat{background:linear-gradient(0deg,#ffd0a0,#ff4a1a)}.wind{background:linear-gradient(0deg,#cfe9ff,#2f86e0)}
+.thumb{position:absolute;left:50%;bottom:0;width:30px;height:30px;margin:0 0 -15px -15px;border-radius:50%;background:#fff;border:3px solid var(--ac);box-shadow:0 2px 6px #0004}
+.vs:focus-visible .thumb{outline:3px solid var(--ac)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.btns button{margin:0}
+@media(max-width:820px){.main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.panel{flex-direction:row;align-items:center}.sl{flex:none;gap:22px}.vs{flex:none;height:120px;min-height:0}.btns{flex:1}}
 </style></head><body><div class="wrap">
 <h1>💧 Boiling &amp; Evaporation – Molecules in Motion</h1>
-<canvas id="c" width="800" height="540"></canvas>
-<div class="panel">
- <div class="card">
-  <label>🔥 Heater <span id="pv">0</span></label><input id="P" type="range" min="0" max="10" step="1" value="0">
-  <label>🌬️ Wind (fan) <span id="wv">0</span></label><input id="W" type="range" min="0" max="10" step="1" value="0">
-  <button id="pause">⏸ Pause</button><button id="add">➕ Add water</button><button id="reset">↺ Reset</button><br>
-  <small>Set temperature directly:</small><br>
-  <button data-t="25">25 °C</button><button data-t="60">60 °C</button><button data-t="90">90 °C</button><button data-t="100">100 °C</button>
- </div>
- <div class="card">
-  <div>Temperature: <span class="big" id="tv">25</span> °C</div>
-  <div>Average K.E. of molecules</div><div class="bar"><i id="ke"></i></div>
-  <div id="st" style="font-weight:bold"></div>
-  <small>In liquid: <b id="nl"></b> · Vapour: <b id="ng"></b> · Blown away: <b id="nb">0</b></small>
+<div class="main">
+ <div class="stage" id="stage"><canvas id="c" width="800" height="540"></canvas></div>
+ <div class="card panel">
+  <div class="sl"><div class="col"><b id="pv">0</b><div class="vs" id="P" role="slider" aria-label="🔥 Heater"><div class="trk"><div class="fill heat"></div><div class="thumb"></div></div></div>🔥 Heater</div><div class="col"><b id="wv">0</b><div class="vs" id="W" role="slider" aria-label="🌬️ Wind"><div class="trk"><div class="fill wind"></div><div class="thumb"></div></div></div>🌬️ Wind</div></div>
+  <div class="btns"><button id="pause">⏸ Pause</button><button id="add">➕ Add water</button><button id="reset">↺ Reset</button><button id="fs">⛶ Full screen</button></div>
  </div>
 </div></div>
 <script>
@@ -150,21 +160,27 @@ function draw(){
  g.fillStyle='rgba(255,255,255,.4)';g.fillRect(L+8,RIM+10,7,B-RIM-30);
  g.fillStyle='rgba(70,110,160,.6)';for(let y=RIM+30;y<B-20;y+=30)g.fillRect(R-18,y,16,2);
  if(wind>0){g.strokeStyle='rgba(90,130,180,.55)';g.lineWidth=2;for(const k of streak){g.beginPath();g.moveTo(k.x,k.y);g.lineTo(k.x+k.l*wind/6,k.y);g.stroke()}}
+ g.fillStyle='rgba(255,255,255,.78)';g.beginPath();g.roundRect(8,8,152,64,10);g.fill();g.fillStyle='#17324d';g.font="14px 'Comic Sans MS',cursive";g.fillText('In liquid: '+liq.length,18,28);g.fillText('Vapour: '+gas.length,18,46);g.fillText('Blown away: '+blown,18,64);
  g.save();g.translate(50,120);g.fillStyle='#6b7a8b';g.fillRect(-4,10,8,80);g.rotate(fan);g.fillStyle='#4f8fd6';for(let i=0;i<3;i++){g.rotate(2.094);g.beginPath();g.ellipse(0,-20,9,22,0,0,6.283);g.fill()}g.restore();
  g.fillStyle='#233';g.font="14px 'Comic Sans MS',cursive";g.fillText('Fan',38,224);
- $('tv').textContent=T.toFixed(1);$('tv').style.color=`hsl(${210-tt*2.1},80%,48%)`;$('pv').textContent=P;$('wv').textContent=wind;
- $('ke').style.width=Math.min(100,(sig()*sig())/(1.8*1.8)*100)+'%';
- $('nl').textContent=liq.length;$('add').disabled=liq.length>=MAX;$('add').textContent=liq.length>=MAX?'🚫 Beaker full':'➕ Add water';$('ng').textContent=gas.length;$('nb').textContent=blown;
- const boil=T>=99.9&&P*0.012-0.0003*(T-25)>0;
- $('st').textContent=liq.length<40?'🫗 Beaker is almost empty – add water!':boil?'🫧 BOILING! Vapour bubbles form inside the liquid':evF>0.25?'♨️ Evaporating: fast surface molecules escape':'😴 Cool – only a rare molecule escapes';
+ $('pv').textContent=P;$('wv').textContent=wind;
+  $('add').disabled=liq.length>=MAX;$('add').textContent=liq.length>=MAX?'🚫 Beaker full':'➕ Add water';
 }
 let last=0;
 function loop(t){if(!paused&&t-last>8){step();last=t}draw();requestAnimationFrame(loop)}
-$('P').oninput=e=>P=+e.target.value;
-$('W').oninput=e=>wind=+e.target.value;
 $('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'▶ Play':'⏸ Pause'};
 $('add').onclick=()=>{const t=topY(),n=Math.min(60,MAX-liq.length);for(let i=0;i<n;i++){const p=mk(rnd(L+6,R-6),rnd(t-12,t),sig());liq.push(p)}};
-$('reset').onclick=()=>{reset();P=0;wind=0;$('P').value=0;$('W').value=0};
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{T=+b.dataset.t});
+$('reset').onclick=()=>{reset();P=0;wind=0;$('P').set(0);$('W').set(0)};
+function mkSlider(el,cb){const max=10,fl=el.querySelector('.fill'),th=el.querySelector('.thumb'),tr=el.querySelector('.trk');let v=0;
+ const set=n=>{v=Math.round(Math.max(0,Math.min(max,n)));fl.style.height=v*10+'%';th.style.bottom=v*10+'%';el.setAttribute('aria-valuenow',v);cb(v)};
+ const fromY=e=>{const r=tr.getBoundingClientRect();set((r.bottom-e.clientY)/r.height*max)};
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);fromY(e);el.onpointermove=fromY};
+ el.onpointerup=el.onpointercancel=()=>{el.onpointermove=null};
+ el.tabIndex=0;el.onkeydown=e=>{if(e.key=='ArrowUp'||e.key=='ArrowRight'){set(v+1);e.preventDefault()}if(e.key=='ArrowDown'||e.key=='ArrowLeft'){set(v-1);e.preventDefault()}};
+ el.set=set;set(0)}
+mkSlider($('P'),v=>P=v);mkSlider($('W'),v=>wind=v);
+const stage=$('stage');function fit(){const k=Math.min(stage.clientWidth/W,stage.clientHeight/H);if(k>0){cv.style.width=W*k+'px';cv.style.height=H*k+'px'}}
+new ResizeObserver(fit).observe(stage);fit();
+$('fs').onclick=()=>{const d=document,p=d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})};
 reset();requestAnimationFrame(loop);
 </script></body></html>
