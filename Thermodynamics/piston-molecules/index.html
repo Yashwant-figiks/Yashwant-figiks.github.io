@@ -1,0 +1,173 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Thermodynamics Piston Lab</title>
+<style>
+:root{--bg:#fff8e7;--card:#fff;--fg:#1f2937;--mut:#6b7280;--ac:#2563eb;--bd:#e5d9b8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111827;--card:#1f2937;--fg:#f3f4f6;--mut:#9ca3af;--ac:#60a5fa;--bd:#374151}}
+:root[data-theme="dark"]{--bg:#111827;--card:#1f2937;--fg:#f3f4f6;--mut:#9ca3af;--ac:#60a5fa;--bd:#374151}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;padding:12px;background:var(--bg);color:var(--fg);font-family:"Comic Sans MS","Comic Neue","Chalkboard SE",cursive,sans-serif}
+h1{font-size:1.4rem;margin:0 0 8px}
+.main{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.leftcol{grid-column:1;grid-row:1/4;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ctl{grid-column:2;grid-row:1}.gcard{grid-column:2;grid-row:2}.rd{grid-column:2;grid-row:3}
+@media(max-width:900px){.main{grid-template-columns:1fr}.leftcol,.ctl,.gcard,.rd{grid-column:auto;grid-row:auto}.leftcol{order:1}.ctl{order:2}.gcard{order:3}.rd{order:4}}
+.gcard{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:flex-start}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:14px;padding:10px}
+canvas{max-width:100%;height:auto;border-radius:10px;background:#0f172a;display:block}
+#cv{width:min(100%,calc((100vh - 240px)*.8333));min-width:300px;margin:0 auto;touch-action:none}
+#pv,#hs{flex:1 1 240px;width:auto;max-width:380px;height:auto}
+.side{display:contents}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.grid div{background:var(--bg);border-radius:8px;padding:4px}
+.grid b{display:block;font-size:1.1rem}.grid span{font-size:.75rem;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+button{--sh:#1e40af;font:inherit;font-weight:bold;border:2px solid var(--sh);background:linear-gradient(180deg,#fff 0%,#dbe4f5 100%);color:#1f2937;border-radius:12px;padding:6px 12px;cursor:pointer;box-shadow:0 5px 0 var(--sh),0 8px 12px rgba(0,0,0,.3);transform:translateY(0);transition:transform .08s,box-shadow .08s;margin-bottom:5px;user-select:none;touch-action:manipulation}
+button:hover{filter:brightness(1.06)}
+button:active,button.on{transform:translateY(4px);box-shadow:0 1px 0 var(--sh),0 2px 4px rgba(0,0,0,.3)}
+button.on{background:linear-gradient(180deg,#60a5fa 0%,#2563eb 100%);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.4)}
+button.hot{--sh:#991b1b;background:linear-gradient(180deg,#fecaca 0%,#f87171 100%)}
+button.cold{--sh:#1e3a8a;background:linear-gradient(180deg,#bfdbfe 0%,#60a5fa 100%)}
+label{font-size:1rem}input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;vertical-align:middle;width:220px;height:28px;margin:0;accent-color:var(--ac);cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:6px;background:var(--bd)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;margin-top:-8px;border-radius:50%;background:var(--ac);border:3px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-track{height:10px;border-radius:6px;background:var(--bd)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ac);border:3px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+#info{font-size:.95rem;line-height:1.4}
+</style></head><body>
+<h1>🌡️ Piston &amp; Molecules: Thermodynamics Lab</h1>
+<div class="main">
+<div class="leftcol"><div class="card" style="min-width:0"><canvas id="cv" width="400" height="480"></canvas>
+<div style="font-size:.8rem;margin-top:4px"><span style="color:#3b82f6">● slow (low KE)</span> → <span style="color:#22c55e">● medium</span> → <span style="color:#ef4444">● fast (high KE)</span><br>🖱️ Grab the grey piston and drag it: position follows your cursor, and the faster you drag, the faster the piston moves. Let go in Free mode and the gas takes over!</div></div><div class="card" id="info"></div></div>
+<div class="side">
+<div class="card rd"><div class="grid">
+<div><b id="rT">-</b><span>Temperature</span></div><div><b id="rP">-</b><span>Pressure</span></div><div><b id="rV">-</b><span>Volume</span></div>
+<div><b id="rU">-</b><span>Internal energy U</span></div><div><b id="rPV">-</b><span>P·V</span></div><div><b id="rPG">-</b><span id="gl">P·V^γ</span></div></div>
+<div class="grid" style="margin-top:6px"><div><b id="lQ">0</b><span>Heat Q in</span></div><div><b id="lW">0</b><span>Work W on gas</span></div><div><b id="lU">0</b><span>ΔU = Q + W</span></div></div></div>
+<div class="card gcard"><canvas id="pv" width="300" height="200"></canvas><canvas id="hs" width="300" height="130"></canvas></div>
+</div>
+<div class="card ctl">
+<div class="row"><b>Quick processes:</b><button data-pre="iso">Isothermal</button><button data-pre="adi">Adiabatic</button><button data-pre="isoc">Isochoric</button><button data-pre="isob">Isobaric</button></div>
+<div class="row"><b>Piston:</b><button data-mode="manual">✋ Manual</button><button data-mode="free">🔓 Free (released)</button><button data-mode="locked">🔒 Locked</button>
+<b>Walls:</b><button data-th="ins">🧱 Insulated</button><button data-th="bath">🛁 Heat bath 300 K</button>
+<b>Gas:</b><button data-gas="mono">Monatomic</button><button data-gas="di">Diatomic</button></div>
+<div class="row"><label>Piston position <input id="pos" type="range" min="100" max="400" value="300"></label>
+<label>Piston speed <input id="spd" type="range" min="0.05" max="3" step="0.05" value="0.3"></label>
+<label>Load on free piston <input id="ld" type="range" min="0" max="250" value="100"> <span id="ldv">100 kPa</span></label></div>
+<div class="row"><button id="pp">⏸ Pause</button><button id="hb" class="hot">🔥 Heat (hold)</button><button id="cb" class="cold">❄️ Cool (hold)</button><button id="rl">Reset ledger &amp; graph</button><button id="rs">Restart gas</button></div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id),W=260,R=4,N=80,MP=14,Y0=455,X0=70,T0=3;
+let mols,h,vp,target,mode='manual',therm='ins',gas='mono',load=100,heat=0,Q=0,U0=0,trail=[],Ps=100;
+const g=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.2832*Math.random());
+const chi=k=>{let s=0;for(let i=0;i<k;i++){const x=g();s+=x*x}return s};
+const KE=m=>.5*(m.vx*m.vx+m.vy*m.vy+m.vz*m.vz);
+const tot=()=>{let s=0;for(const m of mols)s+=KE(m)+m.er;return s};
+const gam=()=>gas==='mono'?5/3:7/5;
+function dir(m,sp){const a=g(),b=g(),c=g(),n=Math.hypot(a,b,c)||1;m.vx=sp*a/n;m.vy=sp*b/n;m.vz=sp*c/n}
+function scramble(m){const E=KE(m)+m.er;let k=E;if(gas==='di'){const X=chi(3),Y=chi(2);k=E*X/(X+Y);m.er=E-k}dir(m,Math.sqrt(2*k))}
+function init(){h=300;vp=0;target=300;mols=[];for(let i=0;i<N;i++)mols.push({x:R+Math.random()*(W-2*R),y:R+Math.random()*(h-2*R),vx:g()*1.732,vy:g()*1.732,vz:g()*1.732,er:gas==='di'?.5*T0*chi(2):0});resetL();$('pos').value=300}
+function resetL(){trail=[];Q=0;U0=tot();Ps=100}
+const Tk=()=>{let k=0;for(const m of mols)k+=KE(m);return 100*(2/3)*k/N};
+function step(dt){
+ const s=+$('spd').value;
+ if(mode==='manual')vp=Math.max(-s,Math.min(s,(target-h)*.5));else if(mode==='locked')vp=0;
+ h+=vp*dt;if(h<80){h=80;vp=Math.max(vp,0)}if(h>400){h=400;vp=Math.min(vp,0)}
+ let J=0;
+ for(const m of mols){
+  m.x+=m.vx*dt;m.y+=m.vy*dt;let hit=false;
+  if(m.x<R){m.x=R;m.vx=Math.abs(m.vx);hit=true}
+  if(m.x>W-R){m.x=W-R;m.vx=-Math.abs(m.vx);hit=true}
+  if(m.y<R){m.y=R;m.vy=Math.abs(m.vy);hit=true}
+  if(m.y>h-R){if(m.vy>vp){J+=2*(m.vy-vp);m.vy=2*vp-m.vy}m.y=h-R;hit=true}
+  if(hit&&Math.random()<.3)scramble(m);
+ }
+ if(mode==='free'){vp+=J/MP-load/125/MP*dt;vp*=1-.01*dt}
+ let f=1;
+ if(heat)f=1+.0006*heat;else if(therm==='bath')f=1+.03*(Math.sqrt(300/Tk())-1);
+ if(f!==1){const E0=tot();for(const m of mols){m.vx*=f;m.vy*=f;m.vz*=f;m.er*=f*f}Q+=tot()-E0}
+}
+const hue=k=>`hsl(${240*(1-Math.min(1,k/10))},90%,55%)`;
+function draw(){
+ const cv=$('cv'),rc=cv.getBoundingClientRect(),k=Math.max(1,rc.width/400)*(window.devicePixelRatio||1);if(cv.width!==Math.round(400*k)){cv.width=Math.round(400*k);cv.height=Math.round(480*k)}const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,400,480);
+ x.fillStyle=therm==='bath'?'rgba(59,130,246,.6)':'#9ca3af';
+ x.fillRect(X0-14,Y0-400,14,414);x.fillRect(X0+W,Y0-400,14,414);x.fillRect(X0-14,Y0,W+28,14);
+ x.fillStyle='#fff';x.font='11px "Comic Sans MS",cursive';x.save();x.translate(X0-3,Y0-10);x.rotate(-Math.PI/2);x.fillText(therm==='bath'?'heat bath':'insulated',0,0);x.restore();
+ x.fillStyle='#1e293b';x.fillRect(X0,Y0-400,W,400-h);
+ for(const m of mols){x.fillStyle=hue(KE(m));x.beginPath();x.arc(X0+m.x,Y0-m.y,R,0,6.283);x.fill()}
+ x.fillStyle='#cbd5e1';x.fillRect(X0,Y0-h-10,W,10);
+ const rl=Y0-h-16;if(rl>0)x.fillRect(X0+W/2-4,6,8,rl);
+ if(mode==='free'&&load>0){const hh=4+load*.12;x.fillStyle='#f59e0b';x.fillRect(X0+20,Y0-h-10-hh,70,hh);x.fillStyle='#000';x.fillText(load+' kPa',X0+28,Y0-h-14)}
+ if(mode==='locked'){x.fillStyle='#ef4444';x.fillText('🔒 locked',X0+W-70,Y0-h-14)}
+ x.font='26px serif';if(heat)x.fillText(heat>0?'🔥':'❄️',190,478);
+}
+function drawPV(){
+ const x=$('pv').getContext('2d');x.clearRect(0,0,300,200);
+ const mx=v=>30+(v-.4)/2.6*260,my=p=>175-Math.min(p,700)/700*165;
+ x.strokeStyle='#64748b';x.fillStyle='#cbd5e1';x.font='11px "Comic Sans MS",cursive';
+ x.beginPath();x.moveTo(30,5);x.lineTo(30,175);x.lineTo(295,175);x.stroke();
+ x.fillText('P (kPa)',34,14);x.fillText('V (L)',255,190);
+ for(let v=1;v<=3;v++)x.fillText(v,mx(v)-3,188);for(let p=200;p<=600;p+=200)x.fillText(p,4,my(p)+3);
+ const n=trail.length;for(let i=1;i<n;i++){x.strokeStyle=`rgba(250,204,21,${.15+.85*i/n})`;x.beginPath();x.moveTo(mx(trail[i-1][0]),my(trail[i-1][1]));x.lineTo(mx(trail[i][0]),my(trail[i][1]));x.stroke()}
+ if(n){x.fillStyle='#f87171';x.beginPath();x.arc(mx(trail[n-1][0]),my(trail[n-1][1]),4,0,6.283);x.fill()}
+}
+function drawHist(){
+ const x=$('hs').getContext('2d');x.clearRect(0,0,300,130);const B=20,b=Array(B).fill(0);
+ for(const m of mols){const v=Math.sqrt(2*KE(m));b[Math.min(B-1,Math.floor(v/8*B))]++}
+ const mxb=Math.max(12,...b);
+ for(let i=0;i<B;i++){const v=(i+.5)*8/B;x.fillStyle=hue(.5*v*v);const bh=b[i]/mxb*95;x.fillRect(10+i*14,105-bh,12,bh)}
+ x.fillStyle='#cbd5e1';x.font='11px "Comic Sans MS",cursive';x.fillText('Molecular speed distribution',10,14);x.fillText('slow',10,122);x.fillText('fast',262,122);
+}
+function info(){
+ let t;
+ if(mode==='locked')t='<b>Isochoric</b> (V constant): no volume change, so W = 0 and Q = ΔU. Use Heat or Cool: P ∝ T.';
+ else if(mode==='free')t=therm==='bath'?'<b>Free piston + heat bath</b>: gas pushes the load until P matches it, at constant T.':'<b>Free piston, constant load</b>: P stays about constant (<b>isobaric</b>). Heat it and V ∝ T, W = −PΔV. Set load to 0 for free expansion.';
+ else t=therm==='bath'?'<b>Isothermal</b>: T constant, so ΔU = 0 and Q = −W. PV = constant (Boyle’s law). Compress slowly and watch heat leave.':'<b>Adiabatic</b>: Q = 0, so ΔU = W. Compress and molecules speed up (T rises); P·V^γ = constant.';
+ $('info').innerHTML=t;
+}
+function ui(){
+ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+ document.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('on',b.dataset.th===therm));
+ document.querySelectorAll('[data-gas]').forEach(b=>b.classList.toggle('on',b.dataset.gas===gas));
+ $('pos').disabled=mode!=='manual';$('ld').disabled=mode!=='free';info();
+}
+function setMode(m){mode=m;if(m==='manual'){target=h;$('pos').value=h}ui()}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{therm=b.dataset.th;ui()});
+document.querySelectorAll('[data-gas]').forEach(b=>b.onclick=()=>{gas=b.dataset.gas;init();ui()});
+document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{const p=b.dataset.pre;
+ if(p==='iso'){therm='bath';setMode('manual')}else if(p==='adi'){therm='ins';setMode('manual')}
+ else if(p==='isoc'){therm='ins';setMode('locked')}else{therm='ins';load=100;$('ld').value=100;setMode('free')}
+ resetL();ui()});
+$('pos').oninput=e=>target=+e.target.value;
+$('ld').oninput=e=>{load=+e.target.value;$('ldv').textContent=load+' kPa'};
+const hold=(id,d)=>{const b=$(id);b.onpointerdown=()=>heat=d;['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>{if(heat===d)heat=0}))};
+hold('hb',1);hold('cb',-1);
+let drag=false,prev='manual',lastY=0,lastT=0,dspd=.3;
+const cvp=e=>{const r=$('cv').getBoundingClientRect();return[(e.clientX-r.left)/r.width*400,(e.clientY-r.top)/r.height*480]};
+const onPiston=(cx,cy)=>cx>X0-14&&cx<X0+W+14&&Math.abs(cy-(Y0-h-5))<24;
+$('cv').addEventListener('pointerdown',e=>{const[cx,cy]=cvp(e);if(!onPiston(cx,cy))return;drag=true;prev=mode;$('cv').setPointerCapture(e.pointerId);setMode('manual');lastY=cy;lastT=performance.now();dspd=.3;$('cv').style.cursor='grabbing';e.preventDefault()});
+$('cv').addEventListener('pointermove',e=>{const[cx,cy]=cvp(e);
+ if(drag){const now=performance.now(),dt=Math.max(1,now-lastT);const v=Math.abs(cy-lastY)/dt*1000/120;dspd=dspd*.7+v*.3;lastY=cy;lastT=now;target=Math.max(100,Math.min(400,Y0-cy-5));$('pos').value=target;$('spd').value=Math.max(.05,Math.min(3,dspd*1.3+.05))}
+ else $('cv').style.cursor=onPiston(cx,cy)?'grab':'default'});
+const endDrag=()=>{if(!drag)return;drag=false;$('cv').style.cursor='grab';setMode(prev==='free'?'free':'manual')};
+['pointerup','pointercancel'].forEach(ev=>$('cv').addEventListener(ev,endDrag));
+$('rl').onclick=resetL;$('rs').onclick=()=>{init();ui()};
+let paused=false;
+const togglePause=()=>{paused=!paused;$('pp').textContent=paused?'▶ Play':'⏸ Pause';$('pp').classList.toggle('on',paused)};
+$('pp').onclick=togglePause;
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();togglePause()}});
+let fr=0;
+function loop(){
+ if(!paused)for(let i=0;i<4;i++)step(.5);
+ if(mode!=='manual')$('pos').value=h;
+ let k=0;for(const m of mols)k+=KE(m);
+ const T=Tk(),V=h/150,P=125*(2/3)*k/h;Ps=Ps*.9+P*.1;
+ if(!paused){trail.push([V,Ps]);if(trail.length>2500)trail.shift()}
+ const U=tot();
+ $('rT').textContent=T.toFixed(0)+' K';$('rP').textContent=Ps.toFixed(0)+' kPa';$('rV').textContent=V.toFixed(2)+' L';
+ $('rU').textContent=U.toFixed(0)+' J';$('rPV').textContent=(Ps*V).toFixed(0);$('gl').textContent='P·V^γ (γ='+gam().toFixed(2)+')';$('rPG').textContent=(Ps*Math.pow(V,gam())).toFixed(0);
+ $('lQ').textContent=Q.toFixed(0)+' J';$('lW').textContent=(U-U0-Q).toFixed(0)+' J';$('lU').textContent=(U-U0).toFixed(0)+' J';
+ draw();if(fr++%3===0){drawPV();drawHist()}
+ requestAnimationFrame(loop);
+}
+init();ui();loop();
+</script></body></html>
