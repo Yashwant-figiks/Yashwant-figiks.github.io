@@ -706,7 +706,7 @@
         .theme-toggle { position: fixed; top: 16px; right: 16px; z-index: 100; width: 46px; height: 46px; border-radius: 50%;
                         border: 1.5px solid var(--border-hover); background: #fff; color: #2b2b3a; font-size: 1.25rem; line-height: 1;
                         cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow);
-                        transition: transform .2s, background .3s, border-color .3s; }
+                        transition: transform .2s; }
         .theme-toggle:hover { transform: scale(1.1) rotate(15deg); }
         .theme-toggle:focus-visible { outline: 3px solid rgba(255,138,31,.6); outline-offset: 2px; }
 
@@ -782,7 +782,11 @@
             background: radial-gradient(ellipse at 50% 50%, #fff4e2 0%, #ffe2bd 60%, #ffcf99 100%);
             box-shadow: 0 0 0 1.5px rgba(255,138,31,.65), 0 10px 40px rgba(255,138,31,.28);
         }
-        body, header, .stat, .journal-box, .search-box, .section-count, .filter-pill, .note-toggle, footer { transition: background-color .3s, color .3s, border-color .3s; }
+    
+        /* ── Circular theme reveal (grows out of the toggle button) ── */
+        @property --gr { syntax: '<length>'; inherits: false; initial-value: 0px; }
+        ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+        .theme-glow { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
     </style>
     <script>
         /* apply the saved theme before the page paints (light is the default) */
@@ -1414,7 +1418,7 @@
             })();
         })();
 
-        // ── Light / dark theme toggle ──
+        // ── Light / dark theme toggle (circular reveal growing out of the button) ──
         (function () {
             const root = document.documentElement;
             const btn = document.getElementById('themeToggle');
@@ -1422,13 +1426,42 @@
                 if (theme === 'dark') root.setAttribute('data-theme', 'dark'); else root.removeAttribute('data-theme');
                 const toDark = theme !== 'dark';
                 btn.textContent = toDark ? '🌙' : '☀️';
-                btn.title = btn.ariaLabel = toDark ? 'Switch to dark theme' : 'Switch to light theme';
+                btn.title = toDark ? 'Switch to dark theme' : 'Switch to light theme';
+                btn.setAttribute('aria-label', btn.title);
             }
             apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+
+            let busy = false;
             btn.addEventListener('click', () => {
+                if (busy) return;
                 const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-                apply(next);
                 storeSet('theme', next);
+                const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (!document.startViewTransition || reduce) { apply(next); return; }   // no animation support: switch instantly
+
+                busy = true;
+                const rc = btn.getBoundingClientRect();
+                const x = rc.left + rc.width / 2, y = rc.top + rc.height / 2;
+                const R = Math.hypot(Math.max(x, root.clientWidth - x), Math.max(y, root.clientHeight - y)) + 6;
+
+                // glowing rim that rides on the edge of the growing circle
+                const glow = document.createElement('div');
+                glow.className = 'theme-glow';
+                glow.style.background =
+                    `radial-gradient(circle at ${x}px ${y}px, transparent calc(var(--gr) - 220px),` +
+                    ` rgba(255,150,40,.30) calc(var(--gr) - 90px), rgba(255,190,90,.75) calc(var(--gr) - 22px),` +
+                    ` rgba(255,238,190,.98) calc(var(--gr) - 3px), transparent var(--gr))`;
+
+                const vt = document.startViewTransition(() => { apply(next); document.body.appendChild(glow); });
+                vt.ready.then(() => {
+                    const opts = { duration: 1100, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' };
+                    root.animate(
+                        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
+                        { ...opts, pseudoElement: '::view-transition-new(root)' }
+                    );
+                    glow.animate({ '--gr': ['0px', R + 'px'] }, opts);
+                }).catch(() => {});
+                vt.finished.finally(() => { glow.remove(); busy = false; });
             });
         })();
 
