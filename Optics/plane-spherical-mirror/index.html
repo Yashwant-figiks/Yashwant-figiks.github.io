@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bendable Mirror Lab</title>
+<style>
+:root{--bg:#eef6ff;--ink:#23324a;--axis:#9aa8bd;--mirror:#1a73d9;--hatch:#5d6b80;--band:rgba(93,107,128,.18);--ray:#e8432a;--real:#1e9e4a;--virtual:#8a3fd1;--btn:#ffd54a;--btnink:#23324a}
+@media (prefers-color-scheme:dark){:root{--bg:#18202c;--ink:#e8eef7;--axis:#55637a;--mirror:#6fb3ff;--hatch:#9fb0c8;--band:rgba(159,176,200,.18);--ray:#ff7a5c;--real:#4fd17e;--virtual:#c08bff;--btn:#f2c230;--btnink:#18202c}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Comic Sans MS","Comic Sans","Chalkboard SE","Comic Neue",cursive;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#type{position:fixed;top:12px;left:14px;font-size:22px}
+#status{position:fixed;top:12px;right:14px;font-size:22px;padding:8px 16px;border:3px solid currentColor;border-radius:14px;background:var(--bg)}
+#bar{position:fixed;left:12px;bottom:12px;display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:17px;padding:8px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--btn);color:var(--btnink);cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+button:focus-visible{outline:3px solid var(--mirror);outline-offset:2px}
+#hint{position:fixed;right:14px;bottom:14px;font-size:14px;opacity:.75;max-width:40%;text-align:right}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="type">Plane mirror</div>
+<div id="status">Image: Virtual</div>
+<div id="bar">
+  <button id="swap">🔄 Swap polished side</button>
+  <button id="rays">💡 Rays: ON</button>
+  <button id="flat">📏 Make it plane again</button>
+  <button id="circ">⭕ Complete circle: OFF</button>
+</div>
+<div id="hint">Drag the mirror left or right to bend it. Drag the 🍎 and 🍌 to move them.</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const typeEl=document.getElementById('type'),statusEl=document.getElementById('status');
+let W,H,X0,Y0,HM;
+let b=0;                 // bend: horizontal shift of mirror ends (+ = right)
+let polished='left';     // reflecting side (right side is shaded by default)
+let raysOn=true;
+let showCircle=false;
+const circBtn=document.getElementById('circ');
+const S=56;              // fruit size in px
+const apple={e:'🍎',dx:230,dy:-70,side:1};
+const banana={e:'🍌',dx:-230,dy:-70,side:-1};
+let drag=null;
+
+function col(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function resize(){
+  const d=window.devicePixelRatio||1;
+  W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;
+  ctx.setTransform(d,0,0,d,0,0);
+  X0=W/2;Y0=H/2;HM=Math.min(H*0.32,200);
+  draw();
+}
+const R=()=>Math.abs(b)<1?Infinity:(HM*HM+b*b)/(2*Math.abs(b));
+function arcX(y){ // x offset of mirror surface at height y
+  if(Math.abs(b)<1)return 0;
+  const r=R();return Math.sign(b)*(r-Math.sqrt(Math.max(0,r*r-y*y)));
+}
+const ps=()=>polished==='left'?-1:1;
+function focal(){ // + concave, - convex (real-is-positive)
+  if(Math.abs(b)<1)return Infinity;
+  return (Math.sign(b)===ps()?1:-1)*R()/2;
+}
+function imageOf(dx,dy){
+  const u=ps()*dx;if(u<=0)return null;
+  const f=focal();let v;
+  if(!isFinite(f))v=-u;
+  else{const inv=1/f-1/u;if(Math.abs(inv)<1e-5)return{inf:true};v=1/inv;}
+  if(Math.abs(v)>5000)return{inf:true};
+  const m=-v/u;return{x:ps()*v,y:m*dy,v,m};
+}
+function line(x1,y1,x2,y2,dash){
+  ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
+}
+function arrow(x1,y1,x2,y2){ // small arrowhead at middle
+  const mx=(x1+x2)/2,my=(y1+y2)/2,a=Math.atan2(y2-y1,x2-x1);
+  ctx.beginPath();ctx.moveTo(mx+8*Math.cos(a),my+8*Math.sin(a));
+  ctx.lineTo(mx-6*Math.cos(a-0.5),my-6*Math.sin(a-0.5));
+  ctx.lineTo(mx-6*Math.cos(a+0.5),my-6*Math.sin(a+0.5));ctx.closePath();ctx.fill();
+}
+function emoji(e,x,y,sx,sy,alpha){
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(sx,sy);
+  ctx.font=S+'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e,0,0);ctx.restore();
+}
+function keepSide(fr){
+  const lim=arcX(Math.max(-HM,Math.min(HM,fr.dy)))+fr.side*(S/2+12);
+  fr.dx=fr.side>0?Math.max(fr.dx,lim):Math.min(fr.dx,lim);
+  fr.dx=Math.max(-W/2+S/2,Math.min(W/2-S/2,fr.dx));
+  fr.dy=Math.max(-H/2+S,Math.min(H/2-S,fr.dy));
+}
+
+function draw(){
+  if(!W)return;
+  ctx.clearRect(0,0,W,H);
+  [apple,banana].forEach(keepSide);
+  // principal axis
+  ctx.strokeStyle=col('--axis');ctx.lineWidth=1.5;line(0,Y0,W,Y0,[6,6]);
+  // mirror: shaded band + hatching on unpolished side
+  const us=-ps();
+  ctx.fillStyle=col('--band');ctx.beginPath();
+  for(let y=-HM;y<=HM;y+=2)ctx.lineTo(X0+arcX(y),Y0+y);
+  for(let y=HM;y>=-HM;y-=2)ctx.lineTo(X0+arcX(y)+us*14,Y0+y);
+  ctx.fill();
+  ctx.strokeStyle=col('--hatch');ctx.lineWidth=2;
+  for(let y=-HM+6;y<=HM;y+=12){const x=X0+arcX(y);line(x,Y0+y,x+us*13,Y0+y-10);}
+  ctx.strokeStyle=col('--mirror');ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();
+  for(let y=-HM;y<=HM;y+=2)ctx.lineTo(X0+arcX(y),Y0+y);ctx.stroke();
+  // dotted full circle (only for a curved mirror)
+  const plane=Math.abs(b)<1;
+  circBtn.disabled=plane;
+  circBtn.title=plane?'Bend the mirror first':'';
+  if(showCircle&&!plane){
+    const r=R();ctx.strokeStyle=col('--mirror');ctx.lineWidth=2;ctx.setLineDash([4,7]);
+    ctx.beginPath();ctx.arc(X0+Math.sign(b)*r,Y0,r,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  }
+  // pole (fixed centre)
+  ctx.fillStyle=col('--mirror');ctx.beginPath();ctx.arc(X0,Y0,5,0,7);ctx.fill();
+
+  // fruits
+  emoji(apple.e,X0+apple.dx,Y0+apple.dy,1,1,1);
+  emoji(banana.e,X0+banana.dx,Y0+banana.dy,1,1,1);
+
+  // mirror type
+  const f=focal();
+  typeEl.textContent=!isFinite(f)?'Plane mirror':(f>0?'Concave mirror':'Convex mirror');
+
+  // only the fruit in front of the polished side forms an image
+  const fr=ps()>0?apple:banana;
+  const img=imageOf(fr.dx,fr.dy);
+  if(!img){statusEl.textContent='No image';statusEl.style.color=col('--ink');return;}
+  const real=!img.inf&&img.v>0;
+  if(img.inf){statusEl.textContent='Image at infinity';statusEl.style.color=col('--ink');}
+  else{statusEl.textContent=real?'Image: Real':'Image: Virtual';statusEl.style.color=col(real?'--real':'--virtual');}
+
+  if(!img.inf){
+    const ix=X0+img.x,iy=Y0+img.y,k=Math.min(Math.abs(img.m),6);
+    emoji(fr.e,ix,iy,-k,img.m<0?-k:k,real?0.9:0.45);
+    if(!real){ // dotted outline for virtual image
+      ctx.strokeStyle=col('--virtual');ctx.lineWidth=2;ctx.setLineDash([3,5]);
+      ctx.strokeRect(ix-k*S/2,iy-k*S/2,k*S,k*S);ctx.setLineDash([]);
+    }
+  }
+
+  if(raysOn){
+    const clampH=y=>Math.max(-HM*0.95,Math.min(HM*0.95,y));
+    const top=fr.dy-S/2,bot=fr.dy+S/2;
+    const rays=[[top,clampH(top)],[top,0],[bot,clampH(bot)]]; // 2 from top, 1 from bottom
+    ctx.lineWidth=2;ctx.strokeStyle=col('--ray');ctx.fillStyle=col('--ray');
+    rays.forEach(([py,yh])=>{
+      const Px=X0+fr.dx,Py=Y0+py,Hx=X0+arcX(yh),Hy=Y0+yh;
+      line(Px,Py,Hx,Hy);arrow(Px,Py,Hx,Hy);
+      let dirx,diry;
+      if(img.inf){ // reflected rays parallel to line from object point through C
+        const Cx=X0+ps()*2*f;dirx=Cx-Px;diry=Y0-Py;
+      }else{
+        const p=imageOf(fr.dx,py),Ix=X0+p.x,Iy=Y0+p.y;
+        if(real){dirx=Ix-Hx;diry=Iy-Hy;}
+        else{dirx=Hx-Ix;diry=Hy-Iy;ctx.strokeStyle=col('--virtual');line(Hx,Hy,Ix,Iy,[3,6]);ctx.strokeStyle=col('--ray');}
+      }
+      const L=Math.hypot(dirx,diry)||1,ex=Hx+dirx/L*3000,ey=Hy+diry/L*3000;
+      line(Hx,Hy,ex,ey);arrow(Hx,Hy,Hx+dirx/L*120,Hy+diry/L*120);
+    });
+  }
+}
+
+function pos(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+function hit(p){
+  for(const fr of [apple,banana])
+    if(Math.hypot(p.x-X0-fr.dx,p.y-Y0-fr.dy)<S*0.6)return{fr};
+  if(Math.abs(p.y-Y0)<HM+20&&Math.abs(p.x-X0-arcX(Math.max(-HM,Math.min(HM,p.y-Y0))))<40)return{mirror:true};
+  return null;
+}
+cv.addEventListener('pointerdown',e=>{
+  const p=pos(e),h=hit(p);if(!h)return;
+  cv.setPointerCapture(e.pointerId);
+  drag=h.fr?{fr:h.fr,ox:p.x-X0-h.fr.dx,oy:p.y-Y0-h.fr.dy}:{mirror:true,sx:p.x,b0:b};
+  cv.style.cursor='grabbing';
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pos(e);
+  if(!drag){const h=hit(p);cv.style.cursor=h?(h.fr?'grab':'ew-resize'):'default';return;}
+  if(drag.fr){drag.fr.dx=p.x-X0-drag.ox;drag.fr.dy=p.y-Y0-drag.oy;}
+  else{b=Math.max(-HM*0.8,Math.min(HM*0.8,drag.b0+(p.x-drag.sx)));if(Math.abs(b)<4)b=0;}
+  draw();
+});
+const end=()=>{drag=null;cv.style.cursor='default';};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+
+document.getElementById('swap').onclick=()=>{polished=polished==='left'?'right':'left';draw();};
+document.getElementById('rays').onclick=e=>{raysOn=!raysOn;e.target.textContent='💡 Rays: '+(raysOn?'ON':'OFF');draw();};
+circBtn.onclick=()=>{if(Math.abs(b)<1)return;showCircle=!showCircle;circBtn.textContent='⭕ Complete circle: '+(showCircle?'ON':'OFF');draw();};
+document.getElementById('flat').onclick=()=>{b=0;draw();};
+addEventListener('resize',resize);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+resize();
+</script>
+</body>
+</html>
