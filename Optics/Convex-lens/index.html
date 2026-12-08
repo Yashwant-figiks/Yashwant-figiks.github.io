@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Convex Lens Simulation</title>
+ 
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -179,6 +180,9 @@
     canvas { max-height: 350px; }
     .controls { max-width: 100%; min-width: unset; }
   }
+   body, button, .value-display, .info-val, .watermark {
+    font-family: 'Comic Sans MS', 'Comic Sans', 'Comic Neue', cursive;
+  }
 </style>
 </head>
 <body>
@@ -247,6 +251,12 @@
 <script>
 const canvas = document.getElementById('lensCanvas');
 const ctx    = canvas.getContext('2d');
+const FONT = "'Comic Sans MS','Comic Sans','Comic Neue',cursive";
+const _fillText = CanvasRenderingContext2D.prototype.fillText;
+CanvasRenderingContext2D.prototype.fillText = function (...args) {
+  this.font = this.font.replace(/sans-serif/, FONT);
+  return _fillText.apply(this, args);
+};
 
 const Ox = 450, Oy = 260;
 
