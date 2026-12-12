@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sound Wave Lab</title>
+<meta name="claude:search" content="An interactive physics simulation of longitudinal sound waves in air particles, with a tuning fork, single pulses that add up when clicked quickly, two pulses in a row, a pressure graph and a draggable obstacle that reflects sound.">
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#bfe9ff;--bg2:#ffe3f3;--card:#fffdf2;--ink:#2d1b69;--line:#8b6cf0;--dot:#1877e8;--hot:#ff2e7e;--acc:#0a9d5c;--wall:#f57c00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1a1248;--bg2:#3a1452;--card:#241a5c;--ink:#fff4c9;--line:#9d85ff;--dot:#5fd4ff;--hot:#ff5fa2;--acc:#4ee69a;--wall:#ffb02e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1a1248;--bg2:#3a1452;--card:#241a5c;--ink:#fff4c9;--line:#9d85ff;--dot:#5fd4ff;--hot:#ff5fa2;--acc:#4ee69a;--wall:#ffb02e}
+body{margin:0;min-height:100vh;background:linear-gradient(160deg,var(--bg),var(--bg2));color:var(--ink);font-family:"Comic Sans MS","Comic Sans","Comic Neue",cursive;padding:14px}
+main{max-width:1100px;margin:auto}
+h1{margin:0 0 12px;font-size:2rem;text-align:center;text-shadow:2px 3px 0 #ffd23f66}
+.scroll{overflow-x:auto;background:var(--card);border:5px solid var(--line);border-radius:24px;box-shadow:0 8px 0 #0002}
+canvas{display:block;width:100%;min-width:640px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:inherit;font-weight:700;padding:9px 16px;border-radius:18px;border:2px solid #fff;background:linear-gradient(#ffffff80,#fff0 60%),var(--b,#ffd23f);color:#1d1147;cursor:pointer;box-shadow:0 6px 0 color-mix(in srgb,var(--b,#ffd23f),#000 35%),0 9px 10px #0004;margin-bottom:8px;transition:transform .1s,box-shadow .1s,filter .1s;touch-action:manipulation}
+button:hover{transform:translateY(-3px) rotate(-2deg) scale(1.05);filter:brightness(1.08)}
+#one{--b:#6ee7ff}#three{--b:#8cf06b}#fork{--b:#c9a7ff}#wall{--b:#ffa53d}#hotter{--b:#ff7b7b}#cooler{--b:#8fc5ff}#pause{--b:#ff9ed2}#clear{--b:#e8e8f5}
+button[aria-pressed="true"]{transform:translateY(3px);outline:3px solid var(--ink);box-shadow:0 2px 0 #0006}
+button:active{transform:translateY(6px);box-shadow:none}
+label{flex:1 1 240px;display:block}
+input{width:100%;accent-color:var(--hot)}
+p{line-height:1.5;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>🎵 Sound Wave Lab 🔊</h1>
+<div class="scroll"><canvas id="c" width="1140" height="520" aria-label="Air particles and pressure graph"></canvas></div>
+<div class="row">
+<button id="cont" aria-pressed="false">🌊 Continuous wave</button>
+<button id="one">👏 Single pulse</button>
+<button id="three">🥁 Two pulses</button>
+<button id="fork" aria-pressed="true">🎶 Tuning fork</button>
+<button id="wall" aria-pressed="false">🧱 Obstacle</button>
+<button id="hotter">🔥 Raise temperature</button>
+<button id="cooler">❄️ Lower temperature</button>
+<button id="pause" aria-pressed="false">Pause</button>
+<button id="clear">Clear</button>
+</div>
+<div class="row">
+<label>Frequency: <b id="fv"></b><input id="f" type="range" min="128" max="512" step="8" value="256"></label>
+<label>Air molecules: <b id="nv"></b><input id="n" type="range" min="0" max="3000" step="100" value="2000"></label>
+<label>Temperature: <b id="tv"></b></label>
+<label>Speed of animation<input id="sp" type="range" min="0.2" max="1.5" step="0.1" value="1"></label>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const X=130,L=1000,DT=1/120,MAX=1100,WH=45,WT=9;
+let C=250,T=20,wx=700,wy=150,drag=null,pulses=[];
+let hist=new Array(MAX).fill(0),mode=null,cyc=0,t=0,fork=true,wall=false,paused=false,last=null,acc=0;
+const P=Array.from({length:3000},(_,i)=>({x:Math.random()*L,y:50+Math.random()*200,p:Math.random()*7,hot:false}));
+[150,330,520,700,880].forEach((x,i)=>Object.assign(P[i],{x,y:90+i*30,hot:true}));
+const vf=()=>$('f').value/256;              // visual frequency
+function step(){
+  let s=0;
+  const f=vf(),A=.6*C/(2*Math.PI*f);
+  // overlapping single pulses add up (superposition)
+  pulses=pulses.map(q=>q+f*DT).filter(q=>q<1);
+  pulses.forEach(q=>{if(q>=0)s+=A*(1-Math.cos(2*Math.PI*q));});   // q<0 means waiting its turn
+  if(mode){
+    cyc+=f*DT;
+    s+=A*Math.sin(2*Math.PI*cyc);
+  }
+  hist.push(s);hist.shift();t+=DT;
+}
+// source displacement that has travelled a distance d
+function delayed(d){
+  const i=MAX-1-d/C/DT;
+  if(i<0) return 0;
+  const a=Math.floor(i);
+  return hist[a]+(hist[Math.min(a+1,MAX-1)]-hist[a])*(i-a);
+}
+const inc=x=>delayed(x);
+const ref=x=>wall?-delayed(2*wx-x):0;
+const inBand=y=>wall&&Math.abs(y-wy)<WH/2;
+function draw(){
+  const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n);
+  const ink=col('--ink'),N=+$('n').value,air=N>0,jit=Math.sqrt((273+T)/293);
+  g.clearRect(0,0,1140,520);
+  g.font='18px "Comic Sans MS","Comic Neue",cursive';
+  g.strokeStyle=col('--line');g.lineWidth=2;g.strokeRect(X,40,L,220);
+  // particles
+  for(let i=0;i<N;i++){
+    const p=P[i];
+    let x=p.x+Math.sin(t*9*jit+p.p)*1.5*jit*jit;
+    if(!inBand(p.y)) x+=inc(p.x);
+    else if(p.x<wx) x+=inc(p.x)+ref(p.x);
+    g.fillStyle=p.hot?col('--hot'):col('--dot');
+    const r=p.hot?6:2;
+    g.beginPath();g.arc(X+x,p.y+Math.cos(t*7*jit+p.p)*1.5*jit*jit,r,0,7);g.fill();
+  }
+  g.fillStyle=ink;
+  if(!air) g.fillText('No air molecules (vacuum): sound cannot travel.',X+300,150);
+  if(wall){
+    const l=X+wx,u=wy-WH/2;
+    g.fillStyle=col('--wall');g.fillRect(l,u,WT,WH);
+    g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(l,u,WT,WH);
+  }
+  // tuning fork: prongs follow the source
+  if(fork){
+    const d=hist[MAX-1]*.35;
+    g.strokeStyle=ink;g.lineWidth=10;g.lineCap='round';
+    g.beginPath();
+    g.moveTo(92+d,70);g.quadraticCurveTo(92,130,92,180);
+    g.quadraticCurveTo(70,212,48,180);g.quadraticCurveTo(48,130,48-d,70);
+    g.moveTo(70,198);g.lineTo(70,265);g.stroke();
+    g.fillText($('f').value+' Hz',40,292);
+  }
+  // pressure graph
+  const mid=405,sc=26,k=N/2000;
+  g.strokeStyle=col('--line');g.lineWidth=2;g.beginPath();
+  g.moveTo(X,mid);g.lineTo(X+L,mid);g.moveTo(X,305);g.lineTo(X,505);g.stroke();
+  g.fillStyle=ink;
+  g.fillText('Pressure / density change vs distance',X+10,300);
+  g.fillText('high (C)',40,345);g.fillText('normal',48,mid+5);g.fillText('low (R)',48,475);
+  const curve=(fn,color,width,dash,w=L)=>{
+    g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();
+    for(let x=0;x<=w;x+=3){
+      const a=Math.max(x-2,0),b=a+4;
+      const y=Math.max(310,Math.min(505,mid+(fn(b)-fn(a))/4/.6*k*sc));   // pressure ∝ −ds/dx
+      x?g.lineTo(X+x,y):g.moveTo(X+x,y);
+    }
+    g.stroke();g.setLineDash([]);
+  };
+  if(wall&&air){
+    curve(inc,col('--acc'),2,[7,5]);
+    curve(ref,col('--wall'),2,[3,4],wx);
+    g.fillStyle=col('--acc');g.fillText('- - passing above/below',X+450,300);
+    g.fillStyle=col('--wall');g.fillText('··· reflected',X+690,300);
+    g.fillStyle=col('--hot');g.fillText('— at obstacle',X+830,300);
+  }
+  curve(x=>inc(x)+ref(x),col('--hot'),3,[],wall?wx:L);
+}
+function frame(now){
+  if(last!==null&&!paused){
+    acc+=Math.min((now-last)/1000,.05)*$('sp').value;
+    while(acc>=DT){step();acc-=DT;}
+  }
+  last=now;draw();requestAnimationFrame(frame);
+}
+function labels(){
+  const f=$('f').value;
+  $('fv').textContent=f+' Hz';
+  $('nv').textContent=$('n').value==='0'?'0 (vacuum)':$('n').value;
+  $('tv').textContent=T+' °C, speed of sound ≈ '+Math.round(331*Math.sqrt(1+T/273))+' m/s';
+}
+function send(m){
+  if(m==='one'||m==='two'){
+    const add=m==='one'?[0]:[0,-1];      // second pulse follows straight after the first
+    if(pulses.length+add.length<=4) pulses.push(...add);
+    m=null;
+  }
+  mode=m;cyc=0;
+  $('cont').setAttribute('aria-pressed',m==='cont');
+}
+function clear(){hist.fill(0);cyc=0;pulses=[];}
+$('cont').onclick=()=>send(mode==='cont'?null:'cont');
+$('one').onclick=()=>send('one');
+$('three').onclick=()=>send('two');
+$('clear').onclick=()=>{send(null);clear();};
+const toggle=(id,fn)=>$(id).onclick=e=>{const v=fn();e.target.setAttribute('aria-pressed',v);};
+toggle('fork',()=>fork=!fork);
+toggle('pause',()=>paused=!paused);
+toggle('wall',()=>{wall=!wall;cv.style.touchAction=wall?'none':'auto';return wall;});
+const heat=d=>{T=Math.min(200,Math.max(0,T+d));C=250*Math.sqrt((273+T)/293);labels();};
+$('hotter').onclick=()=>heat(20);
+$('cooler').onclick=()=>heat(-20);
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*1140/r.width-X,y:(e.clientY-r.top)*520/r.height};};
+const over=m=>wall&&m.x>wx-25&&m.x<wx+WT+25&&Math.abs(m.y-wy)<WH/2+25;
+const onFork=m=>fork&&m.x<-15&&m.x>-105&&m.y>55&&m.y<300;
+cv.onpointerdown=e=>{const m=pos(e);if(onFork(m))send('one');else if(over(m)){drag={x:m.x-wx,y:m.y-wy};cv.setPointerCapture(e.pointerId);}};
+cv.onpointermove=e=>{
+  const m=pos(e);
+  if(drag){
+    wx=Math.min(960,Math.max(100,m.x-drag.x));
+    wy=Math.min(260-WH/2,Math.max(40+WH/2,m.y-drag.y));
+  }
+  cv.style.cursor=drag?'grabbing':onFork(m)?'pointer':over(m)?'grab':'default';
+};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+$('f').oninput=$('n').oninput=labels;
+labels();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
