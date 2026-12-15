@@ -72,6 +72,7 @@ const EX=['Molecules are locked in a lattice held by hydrogen bonds and only vib
 'Heat now frees the molecules completely (<b>potential energy ↑</b>). Temperature stays flat at the boiling point, which depends on pressure.',
 'Molecules are far apart and zoom around. Extra heat makes them faster, so the temperature rises steeply.',
 'Below the triple-point pressure (0.61 kPa) ice goes <b>straight to vapour</b>. There is no liquid stage.'];
+const TRI_EX='Ice, liquid and vapour coexist in equilibrium. Added heat only changes how much of each phase there is.';
 function bp(P){const a=2.1*(0-T0);
  if(P>=PT){const b=Tvap(P),h3=a+334+4.18*b;return{tri:0,Tb:b,h1:a,h2:a+334,h3,h4:h3+2260}}
  const s=Tsub(P),h1=2.1*(s-T0);return{tri:1,Ts:s,h1,h2:h1+2594}}
@@ -91,6 +92,7 @@ function Hof(T,P,k,f){const b=bp(P);
 const fmtP=p=>p<1?p.toFixed(2):p<10?p.toFixed(1):Math.round(p);
 
 let P=101.3,H=Hof(-30,P,-1,0),t=0,run=true,speed=1,hist=[],lastPush=-1,cur=st(H,P),maxT=-30;
+let triple=false,hov=null;
 const pv=()=>Math.pow(10,LMIN+(+$('ps').value)/100*(LMAX-LMIN));
 const syncSlider=()=>{$('ps').value=(Math.log10(P)-LMIN)/(LMAX-LMIN)*100;};
 function setP(np,jump){if(!jump){const s=st(H,P);P=np;H=Hof(s.T,P,s.k,s.f)}else P=np;syncSlider()}
@@ -103,7 +105,8 @@ for(let i=0;i<N;i++){const c=i%9,r=Math.floor(i/9);
  M.push({i,x:hx,y:hy,hx,hy,vx:0,vy:0,jx:0,jy:0,a:Math.random()*6.28,w:(Math.random()-.5)*3,m:0,r:ranks[i]})}
 function stepMol(dt){const s=Math.min(2.2,Math.sqrt((cur.T+273.15)/273.15));
  for(const m of M){
-  const mode=m.r<cur.f*N?cur.hi:cur.lo;
+  /* triple point: 14 ice (bonded), 11 liquid, 11 gas */
+  const mode=triple?(m.i>=22?0:m.i>=11?1:2):(m.r<cur.f*N?cur.hi:cur.lo);
   if(mode!==m.m){m.m=mode;const an=Math.random()*6.28,v=mode===1?55:150;m.vx=Math.cos(an)*v;m.vy=Math.sin(an)*v}
   if(m.m===0){const am=2.4*s,e=Math.min(1,dt*7);
    m.jx=m.jx*.85+(Math.random()-.5)*am;m.jy=m.jy*.85+(Math.random()-.5)*am;
@@ -127,8 +130,6 @@ function drawMol(){const c=cx.m,tx=css('--tx'),mu=css('--mu'),pw=+$('pw').value;
  c.strokeStyle=mu;c.lineWidth=3;c.strokeRect(BX,BY,BW,BB-BY);
  const th=4+(Math.log10(P)-LMIN)/(LMAX-LMIN)*32;c.fillStyle=mu;c.fillRect(4,BY-th,512,th);
  c.fillStyle=tx;c.font=`bold 15px ${FONT}`;c.textAlign='left';c.fillText(`Lid pressure  P = ${fmtP(P)} kPa`,10,16);
- 
- 
  c.strokeStyle=mu;c.globalAlpha=.55;c.lineWidth=2;c.setLineDash([4,4]);
  for(const m of M){if(m.m)continue;
   for(const q of [M[m.i+1],M[m.i+9]]){if(q&&q.m===0&&(q.hy===m.hy||q.hx-m.hx<30)&&Math.abs(q.hx-m.hx)<50){c.beginPath();c.moveTo(m.x,m.y);c.lineTo(q.x,q.y);c.stroke()}}}
@@ -136,10 +137,9 @@ function drawMol(){const c=cx.m,tx=css('--tx'),mu=css('--mu'),pw=+$('pw').value;
  for(const m of M){for(const s of [-1,1]){const an=m.a+s*.91;
    c.beginPath();c.arc(m.x+Math.cos(an)*13,m.y+Math.sin(an)*13,5,0,6.3);c.fillStyle='#e3efff';c.fill();c.strokeStyle='#7d93c4';c.lineWidth=1;c.stroke()}
   c.beginPath();c.arc(m.x,m.y,8.5,0,6.3);c.fillStyle='#e53935';c.fill()}
- c.textAlign='center';c.textBaseline='top';if(Math.abs(pw)>2){const sz=12+Math.abs(pw)*.6;c.font=`${sz}px ${FONT}`;c.fillText(pw>0?'🔥':'❄️',260,432+(Math.random()-.5)*3)}c.textBaseline='alphabetic';
+ c.textAlign='center';c.textBaseline='top';if(Math.abs(pw)>2&&!triple){const sz=12+Math.abs(pw)*.6;c.font=`${sz}px ${FONT}`;c.fillText(pw>0?'🔥':'❄️',260,432+(Math.random()-.5)*3)}c.textBaseline='alphabetic';
 }
 function nice(m){for(const s of [5,10,20,25,50,100,200,500,1000])if(m/s<=8)return s;return 2000}
-function axes(c,l,r,tp,b,W){c.strokeStyle=css('--mu');c.lineWidth=2;c.strokeRect(l,tp,W-l-r,b-tp)}
 function drawGraph(){const c=cx.g,tx=css('--tx'),mu=css('--mu'),W=640,Hh=470,l=62,r=16,tp=18,b=Hh-46,w=W-l-r,h=b-tp;
  const tm=Math.max(60,t*1.06),ym=Math.max(220,Math.ceil(maxT*1.05/20)*20),ys=ym<=240?40:ym<=500?100:200,X=v=>l+v/tm*w,Y=v=>b-(v-TMIN)/(ym-TMIN)*h;
  c.clearRect(0,0,W,Hh);c.fillStyle=css('--bx');c.fillRect(l,tp,w,h);
@@ -157,9 +157,8 @@ function drawGraph(){const c=cx.g,tx=css('--tx'),mu=css('--mu'),W=640,Hh=470,l=6
  if(cur.k===1||cur.k===3||cur.k===5){c.fillStyle=tx;c.font=`bold 13px ${FONT}`;c.textAlign='left';c.fillText('flat = latent heat',Math.min(x+12,l+w-120),Math.min(y+22,b-6))}}
 function drawPhase(){const c=cx.p,tx=css('--tx'),mu=css('--mu'),W=640,Hh=470,l=64,r=16,tp=18,b=Hh-46,w=W-l-r,h=b-tp;
  const X=T=>l+(T-TMIN)/(TMAX-TMIN)*w,Y=p=>b-(Math.log10(p)-LMIN)/(LMAX-LMIN)*h,S=40;
- const lp=i=>Math.pow(10,LMIN+(LMAX-LMIN)*i/S);
- c.clearRect(0,0,W,Hh);c.fillStyle=css('--bx');c.fillRect(l,tp,w,h);
  const poly=(pts,col)=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1])));c.closePath();c.fillStyle=col;c.fill()};
+ c.clearRect(0,0,W,Hh);c.fillStyle=css('--bx');c.fillRect(l,tp,w,h);
  const sub=[],vap=[];for(let i=0;i<=S;i++){const p=PT*Math.pow(PMIN/PT,i/S);sub.push([Tsub(p),p])}
  for(let i=0;i<=S;i++){const p=PT*Math.pow(PMAX/PT,i/S);vap.push([Tvap(p),p])}
  poly([[TMIN,PMAX],[0,PMAX],[0.01,PT],...sub,[TMIN,PMIN]],css('--sol'));
@@ -181,13 +180,15 @@ function drawPhase(){const c=cx.p,tx=css('--tx'),mu=css('--mu'),W=640,Hh=470,l=6
  c.textAlign='right';c.fillText('↗ continues to critical point (374°C, 22 MPa)',l+w-4,tp+14);
  c.strokeStyle=mu;c.globalAlpha=.7;c.lineWidth=2;c.setLineDash([2,5]);c.beginPath();let on=0;
  for(const q of hist.slice(-400)){const qx=X(Math.min(q.T,TMAX));if(q.gap||!on){c.moveTo(qx,Y(q.P));on=1}else c.lineTo(qx,Y(q.P))}c.stroke();c.setLineDash([]);c.globalAlpha=1;
+ /* hover ring showing where a click will snap */
+ if(hov){c.beginPath();c.arc(X(hov.T),Y(hov.P),hov.kind==='tri'?14:9,0,6.3);c.strokeStyle=tx;c.lineWidth=2;c.setLineDash([3,3]);c.stroke();c.setLineDash([])}
  const x=X(Math.min(cur.T,TMAX)),y=Y(P);c.beginPath();c.arc(x,y,10,0,6.3);c.fillStyle=COL[cur.k];c.fill();c.strokeStyle=tx;c.lineWidth=3;c.stroke();
  c.font=`bold 13px ${FONT}`;c.fillStyle=tx;c.textAlign=x>l+w-90?'right':'left';c.fillText(`${cur.T.toFixed(1)}°C${cur.T>TMAX?' →':''}`,x+(x>l+w-90?-14:14),y-12);
  phaseGeo={l,r,tp,b,w,h}}
 let phaseGeo=null;
 
 /* UI */
-function ui(){const pw=+$('pw').value,nm=(pw<0?NC:NH)[cur.k];
+function ui(){const pw=+$('pw').value,nm=triple?'Triple point: ice + water + vapour':(pw<0?NC:NH)[cur.k];
  $('pwv').textContent=pw>0?`+${pw} kJ/s (heating)`:pw<0?`${pw} kJ/s (cooling)`:'0 (off)';
  $('psv').textContent=`${fmtP(P)} kPa`;
  const ke=Math.min(100,(cur.T+273.15)/600*100);
@@ -195,12 +196,12 @@ function ui(){const pw=+$('pw').value,nm=(pw<0?NC:NH)[cur.k];
  $('tpv').textContent=cur.T.toFixed(0)+' °C';$('spv').textContent=speed+'×';
  $('ke').style.width=ke+'%';$('pe').style.width=cur.pe*100+'%';
  $('kev').textContent=`${Math.round(ke)}%`;$('pev').textContent=`${Math.round(cur.pe*100)}%`;
- const fr=cur.f>0&&cur.f<1?` — ${Math.round((pw<0?1-cur.f:cur.f)*100)}% ${pw<0?'converted back':'converted'}`:'';
- $('info').innerHTML=`<span class="big" style="color:${COL[cur.k]}">${nm}${fr}</span><br>🌡️ <b>${cur.T.toFixed(1)} °C</b> &nbsp; ⏱️ t = ${t.toFixed(0)} s &nbsp; 🔧 P = ${fmtP(P)} kPa<br>${EX[cur.k]}`}
+ const fr=!triple&&cur.f>0&&cur.f<1?` — ${Math.round((pw<0?1-cur.f:cur.f)*100)}% ${pw<0?'converted back':'converted'}`:'';
+ $('info').innerHTML=`<span class="big" style="color:${COL[cur.k]}">${nm}${fr}</span><br>🌡️ <b>${cur.T.toFixed(1)} °C</b> &nbsp; ⏱️ t = ${t.toFixed(0)} s &nbsp; 🔧 P = ${fmtP(P)} kPa<br>${triple?TRI_EX:EX[cur.k]}`}
 function push(gap){hist.push({t,T:cur.T,P,k:cur.k,gap:!!gap});if(hist.length>4000)hist=hist.filter((_,i)=>i%2===0)}
 let last=performance.now();
 function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;
- if(run){const sd=dt*speed;H=Math.max(0,Math.min(hmax(P),H+(+$('pw').value)*sd));t+=sd;
+ if(run){const sd=dt*speed;if(!triple)H=Math.max(0,Math.min(hmax(P),H+(+$('pw').value)*sd));t+=sd;
   cur=st(H,P);if(t-lastPush>=.05){push();lastPush=t}}
  else cur=st(H,P);
  maxT=Math.max(maxT,cur.T);stepMol(dt);drawMol();drawGraph();drawPhase();ui();requestAnimationFrame(frame)}
@@ -212,19 +213,40 @@ $('spd').oninput=e=>speed=+e.target.value;
 let tdrag=false;const tp=$('tp');
 tp.addEventListener('pointerdown',()=>tdrag=true);
 addEventListener('pointerup',()=>tdrag=false);addEventListener('pointercancel',()=>tdrag=false);
-tp.oninput=()=>{tdrag=true;H=Hof(+tp.value,P,-1,0);cur=st(H,P);push(true);lastPush=t};
+tp.oninput=()=>{triple=false;tdrag=true;H=Hof(+tp.value,P,-1,0);cur=st(H,P);push(true);lastPush=t};
 tp.onchange=()=>tdrag=false;
-$('ps').oninput=()=>setP(pv(),false);
+$('ps').oninput=()=>{triple=false;setP(pv(),false)};
 
-$('reset').onclick=()=>{H=Hof(-30,P,-1,0);t=0;hist=[];lastPush=-1;maxT=-30;run=true;$('play').textContent='⏸ Pause'};
+$('reset').onclick=()=>{triple=false;H=Hof(-30,P,-1,0);t=0;hist=[];lastPush=-1;maxT=-30;run=true;$('play').textContent='⏸ Pause'};
 let drag=false;
+
+/* snapping: triple point (big zone) and the three phase boundaries */
+function snapPt(e){
+ const rc=$('cp').getBoundingClientRect(),g=phaseGeo;if(!g)return null;
+ const sc=640/rc.width,x=(e.clientX-rc.left)*sc,y=(e.clientY-rc.top)*470/rc.height;
+ const PX=T=>g.l+(T-TMIN)/(TMAX-TMIN)*g.w,PY=p=>g.b-(Math.log10(p)-LMIN)/(LMAX-LMIN)*g.h;
+ const d=(T,p)=>Math.hypot(PX(T)-x,PY(p)-y);
+ if(d(0.01,PT)<26*sc)return{kind:'tri',T:0,P:PT};
+ let best=null,bd=14*sc;
+ const test=(T,p,kind)=>{const dd=d(T,p);if(dd<bd){bd=dd;best={kind,T,P:p}}};
+ for(let i=0;i<=240;i++){const f=i/240,
+  pu=PT*1.001*Math.pow(PMAX/(PT*1.001),f),pl=PMIN*Math.pow(PT*.999/PMIN,f);
+  test(0.01,pu,'melt');test(Tvap(pu),pu,'boil');test(Tsub(pl),pl,'sub')}
+ return best}
+function goSnap(s){triple=s.kind==='tri';P=s.P;syncSlider();
+ H=Hof(s.T,P,{tri:1,melt:1,boil:3,sub:5}[s.kind],.5);
+ cur=st(H,P);push(true);lastPush=t}
+
 function jump(e){const cv=$('cp'),rc=cv.getBoundingClientRect(),g=phaseGeo;if(!g)return;
+ const sn=snapPt(e);if(sn){goSnap(sn);return}
+ triple=false;
  const x=(e.clientX-rc.left)*640/rc.width,y=(e.clientY-rc.top)*470/rc.height;
  const T=Math.max(TMIN,Math.min(TMAX,TMIN+(x-g.l)/g.w*(TMAX-TMIN)));
  const lg=Math.max(LMIN,Math.min(LMAX,LMIN+(g.b-y)/g.h*(LMAX-LMIN)));
  setP(Math.pow(10,lg),true);H=Hof(T,P,-1,0);cur=st(H,P);push(true);lastPush=t}
 $('cp').addEventListener('pointerdown',e=>{drag=true;$('cp').setPointerCapture(e.pointerId);jump(e)});
-$('cp').addEventListener('pointermove',e=>{if(drag)jump(e)});
+$('cp').addEventListener('pointermove',e=>{hov=snapPt(e);if(drag)jump(e)});
+$('cp').addEventListener('pointerleave',()=>hov=null);
 $('cp').addEventListener('pointerup',()=>drag=false);
 syncSlider();setP(101.3,false);requestAnimationFrame(frame);
 </script></body></html>
