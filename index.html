@@ -212,6 +212,7 @@
         }
 
         .search-icon {
+            z-index: 1;
             position: absolute;
             left: 38px;
             top: 50%;
@@ -840,7 +841,7 @@
     </header>
 
     <div class="search-container">
-        <span class="search-icon">🔍</span>
+        <span class="search-icon">&#128269;&#xFE0E;</span>
         <input type="text" class="search-box" id="searchInput" placeholder="Search simulations...">
     </div>
 
@@ -1132,6 +1133,16 @@
                 desc: "Drag the candle, pot and Earth to see conduction, convection and radiation.",
                 accent: "var(--accent-thermo)",
                 icon:"🕯️🍲☀️"
+            },
+            ,
+            // ─── NLM ───
+            {
+                name: "Frame of Reference",
+                folder: "NLM",
+                path: "NLM/Frame-Of-Refrence/index.html",
+                desc: "See how the same motion looks from different frames of reference.",
+                accent: "var(--accent-nlm)",
+                icon: "🚆"
             }
             
         ];
@@ -1149,7 +1160,8 @@
             "Water":                  { icon: "💧", title: "Water",                  accent: "var(--accent-water)" },
             "Semiconductor":          { icon: "🔌", title: "Semiconductor",          accent: "var(--accent-semiconductor)" },
             "Std-10":                 { icon: "🔦", title: "Std-10",                 accent: "var(--accent-std10)" },
-            "Thermodynamics":         { icon: "🌡️", title: "Thermodynamics",         accent: "var(--accent-thermo)" }
+            "Thermodynamics":         { icon: "🌡️", title: "Thermodynamics",         accent: "var(--accent-thermo)" },
+            "NLM":                    { icon: "🍎", title: "NLM",                    accent: "var(--accent-nlm)" }
         };
 
         // Keep the header stat cards in sync with the data automatically.
